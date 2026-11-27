@@ -1,0 +1,1606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NFA → DFA Simulator</title>
+<meta name="description" content="Interactive NFA to DFA conversion simulator with subset construction, step-by-step visualization, and string testing.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0e1a;
+  --bg2:#101624;
+  --card:rgba(18,24,43,0.75);
+  --card-border:rgba(99,122,180,0.15);
+  --card-hover:rgba(99,122,180,0.22);
+  --surface:#151b30;
+  --surface2:#1a2240;
+  --accent:#6c5ce7;
+  --accent2:#a29bfe;
+  --accent-glow:rgba(108,92,231,0.35);
+  --cyan:#00cec9;
+  --cyan-glow:rgba(0,206,201,0.25);
+  --text:#e8ecf4;
+  --text2:#a0aec0;
+  --muted:#5a6580;
+  --border:rgba(99,122,180,0.18);
+  --green:#00b894;
+  --greenbg:rgba(0,184,148,0.12);
+  --green-border:rgba(0,184,148,0.3);
+  --red:#e17055;
+  --redbg:rgba(225,112,85,0.12);
+  --red-border:rgba(225,112,85,0.3);
+  --yellow:#fdcb6e;
+  --yellowbg:rgba(253,203,110,0.12);
+  --yellow-border:rgba(253,203,110,0.3);
+  --blue:#74b9ff;
+  --blue-glow:rgba(116,185,255,0.15);
+  --radius:16px;
+  --radius-sm:10px;
+  --shadow:0 8px 32px rgba(0,0,0,0.3),0 2px 8px rgba(0,0,0,0.2);
+  --shadow-lg:0 16px 48px rgba(0,0,0,0.4);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:'Inter',system-ui,-apple-system,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  line-height:1.6;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* === Animated background === */
+body::before{
+  content:'';
+  position:fixed;
+  top:0;left:0;right:0;bottom:0;
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 20%, rgba(108,92,231,0.08) 0%, transparent 50%),
+    radial-gradient(ellipse 60% 40% at 80% 80%, rgba(0,206,201,0.06) 0%, transparent 50%),
+    radial-gradient(ellipse 50% 50% at 50% 50%, rgba(116,185,255,0.04) 0%, transparent 60%);
+  pointer-events:none;
+  z-index:0;
+}
+
+/* === Header === */
+header{
+  position:relative;
+  background:linear-gradient(135deg, #0d1224 0%, #151b35 40%, #1a1f40 100%);
+  border-bottom:1px solid var(--border);
+  padding:0;
+  overflow:hidden;
+}
+header::before{
+  content:'';
+  position:absolute;
+  top:-50%;left:-50%;
+  width:200%;height:200%;
+  background:
+    radial-gradient(circle at 30% 40%, rgba(108,92,231,0.15) 0%, transparent 40%),
+    radial-gradient(circle at 70% 60%, rgba(0,206,201,0.1) 0%, transparent 40%);
+  animation:headerPulse 8s ease-in-out infinite alternate;
+}
+@keyframes headerPulse{
+  0%{transform:translate(0,0) scale(1)}
+  100%{transform:translate(-2%,1%) scale(1.05)}
+}
+.header-content{
+  position:relative;
+  z-index:1;
+  max-width:1300px;
+  margin:auto;
+  padding:44px 28px 40px;
+}
+.header-badge{
+  display:inline-flex;align-items:center;gap:8px;
+  background:rgba(108,92,231,0.15);
+  border:1px solid rgba(108,92,231,0.3);
+  border-radius:999px;
+  padding:6px 16px;
+  font-size:12px;font-weight:700;
+  color:var(--accent2);
+  letter-spacing:0.5px;
+  text-transform:uppercase;
+  margin-bottom:16px;
+  backdrop-filter:blur(8px);
+}
+.header-badge::before{
+  content:'';
+  width:8px;height:8px;
+  background:var(--cyan);
+  border-radius:50%;
+  animation:pulse 2s ease-in-out infinite;
+}
+@keyframes pulse{
+  0%,100%{opacity:1;transform:scale(1)}
+  50%{opacity:.5;transform:scale(0.8)}
+}
+header h1{
+  font-size:clamp(28px,4vw,42px);
+  font-weight:900;
+  letter-spacing:-0.5px;
+  background:linear-gradient(135deg,#e8ecf4 0%,#a29bfe 50%,#00cec9 100%);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+  margin-bottom:12px;
+  line-height:1.15;
+}
+header p{
+  color:var(--text2);
+  font-size:16px;
+  font-weight:500;
+  max-width:700px;
+}
+header p span{
+  color:var(--accent2);
+  font-weight:700;
+}
+
+/* === Floating orbs === */
+.orb{
+  position:absolute;
+  border-radius:50%;
+  filter:blur(40px);
+  opacity:0.3;
+  pointer-events:none;
+}
+.orb-1{width:200px;height:200px;background:var(--accent);top:-40px;right:10%;animation:float1 12s ease-in-out infinite}
+.orb-2{width:140px;height:140px;background:var(--cyan);bottom:-30px;left:15%;animation:float2 10s ease-in-out infinite}
+.orb-3{width:100px;height:100px;background:#74b9ff;top:20%;right:30%;animation:float3 14s ease-in-out infinite}
+@keyframes float1{0%,100%{transform:translateY(0) translateX(0)}50%{transform:translateY(-20px) translateX(10px)}}
+@keyframes float2{0%,100%{transform:translateY(0) translateX(0)}50%{transform:translateY(15px) translateX(-15px)}}
+@keyframes float3{0%,100%{transform:translateY(0)}50%{transform:translateY(-25px)}}
+
+/* === Container === */
+.container{
+  max-width:1300px;
+  margin:auto;
+  padding:32px 20px 60px;
+  position:relative;
+  z-index:1;
+}
+
+/* === Grid === */
+.grid{display:grid;gap:16px}
+.grid-2{grid-template-columns:repeat(2,1fr)}
+.grid-3{grid-template-columns:repeat(3,1fr)}
+
+/* === Cards (Glassmorphism) === */
+.card{
+  background:var(--card);
+  backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+  border:1px solid var(--card-border);
+  border-radius:var(--radius);
+  padding:28px;
+  margin-bottom:24px;
+  box-shadow:var(--shadow);
+  transition:border-color 0.3s ease, box-shadow 0.3s ease, transform 0.2s ease;
+  animation:cardIn 0.5s ease both;
+}
+.card:hover{
+  border-color:var(--card-hover);
+  box-shadow:var(--shadow-lg);
+}
+@keyframes cardIn{
+  from{opacity:0;transform:translateY(16px)}
+  to{opacity:1;transform:translateY(0)}
+}
+.card:nth-child(2){animation-delay:0.05s}
+.card:nth-child(3){animation-delay:0.1s}
+.card:nth-child(4){animation-delay:0.15s}
+.card:nth-child(5){animation-delay:0.2s}
+.card:nth-child(6){animation-delay:0.25s}
+
+.card h2{
+  font-size:22px;font-weight:800;
+  color:var(--text);
+  margin-bottom:20px;
+  display:flex;align-items:center;gap:12px;
+}
+.card h2 .section-num{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:32px;height:32px;
+  background:linear-gradient(135deg,var(--accent),var(--cyan));
+  border-radius:10px;
+  font-size:14px;font-weight:900;
+  color:#fff;
+  flex-shrink:0;
+}
+.card h3{
+  margin:22px 0 12px;
+  color:var(--accent2);
+  font-size:16px;
+  font-weight:700;
+  letter-spacing:0.3px;
+}
+
+/* === Labels & Inputs === */
+label{
+  display:block;
+  font-weight:700;
+  font-size:13px;
+  color:var(--text2);
+  margin-bottom:8px;
+  text-transform:uppercase;
+  letter-spacing:0.5px;
+}
+input,textarea,select{
+  width:100%;
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:12px 14px;
+  font-size:14px;font-family:'Inter',sans-serif;
+  background:var(--surface);
+  color:var(--text);
+  transition:all 0.25s ease;
+}
+textarea{min-height:100px;resize:vertical}
+input:focus,textarea:focus,select:focus{
+  outline:none;
+  border-color:var(--accent);
+  box-shadow:0 0 0 3px var(--accent-glow), 0 0 16px var(--accent-glow);
+}
+input::placeholder{color:var(--muted)}
+.help{font-size:12px;color:var(--muted);margin-top:6px;font-weight:500}
+
+/* === Buttons === */
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+button{
+  border:0;
+  border-radius:var(--radius-sm);
+  padding:12px 20px;
+  min-height:44px;
+  font-weight:700;
+  font-family:'Inter',sans-serif;
+  font-size:14px;
+  cursor:pointer;
+  transition:all 0.25s ease;
+  position:relative;
+  overflow:hidden;
+}
+button::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,0.08),transparent);
+  opacity:0;
+  transition:opacity 0.25s;
+}
+button:hover::after{opacity:1}
+button.primary{
+  background:linear-gradient(135deg,var(--accent),#8b7cf6);
+  color:#fff;
+  box-shadow:0 4px 16px var(--accent-glow);
+}
+button.primary:hover{
+  transform:translateY(-2px);
+  box-shadow:0 8px 24px var(--accent-glow);
+}
+button.secondary{
+  background:var(--surface2);
+  color:var(--text2);
+  border:1px solid var(--border);
+}
+button.secondary:hover{
+  border-color:var(--accent);
+  color:var(--text);
+  background:rgba(108,92,231,0.1);
+}
+button.success{
+  background:linear-gradient(135deg,var(--green),#00d2a4);
+  color:#fff;
+  box-shadow:0 4px 16px rgba(0,184,148,0.25);
+}
+button.success:hover{
+  transform:translateY(-2px);
+  box-shadow:0 8px 24px rgba(0,184,148,0.35);
+}
+button.danger{
+  background:rgba(225,112,85,0.15);
+  color:var(--red);
+  border:1px solid var(--red-border);
+}
+button.danger:hover{
+  background:rgba(225,112,85,0.25);
+}
+button:disabled{opacity:.35;cursor:not-allowed;transform:none!important}
+
+/* === Tables === */
+table{width:100%;border-collapse:separate;border-spacing:0}
+th,td{
+  padding:12px 14px;text-align:left;vertical-align:middle;
+  border-bottom:1px solid var(--border);
+}
+th{
+  background:var(--surface);
+  color:var(--accent2);
+  font-size:12px;font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:0.5px;
+}
+th:first-child{border-radius:var(--radius-sm) 0 0 0}
+th:last-child{border-radius:0 var(--radius-sm) 0 0}
+td{font-size:14px}
+td input{
+  padding:9px 10px;
+  background:var(--surface2);
+  border-color:var(--border);
+}
+tr{transition:background 0.2s}
+tbody tr:hover{background:rgba(108,92,231,0.05)}
+
+/* === Empty === */
+.empty{
+  text-align:center;color:var(--muted);padding:40px 20px;
+  font-weight:500;
+}
+
+/* === Badges === */
+.badge{
+  display:inline-flex;align-items:center;gap:6px;
+  border-radius:999px;
+  padding:5px 12px;
+  font-size:11px;font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:0.3px;
+}
+.badge.final{background:var(--greenbg);color:var(--green);border:1px solid var(--green-border)}
+.badge.start{background:var(--blue-glow);color:var(--blue);border:1px solid rgba(116,185,255,0.3)}
+
+/* === Messages === */
+.message{
+  padding:14px 18px;border-radius:var(--radius-sm);margin-top:14px;
+  display:none;font-weight:600;font-size:14px;
+  border:1px solid transparent;
+  backdrop-filter:blur(8px);
+}
+.message.show{display:flex;align-items:center;gap:10px;animation:msgIn .3s ease}
+@keyframes msgIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.message.error{background:var(--redbg);color:var(--red);border-color:var(--red-border)}
+.message.ok{background:var(--greenbg);color:var(--green);border-color:var(--green-border)}
+.message.info{background:var(--blue-glow);color:var(--blue);border-color:rgba(116,185,255,0.3)}
+
+/* === Step Panel === */
+.step-panel{
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  background:var(--surface);
+  padding:24px;
+  min-height:160px;
+  transition:all 0.3s;
+}
+.step-number{
+  font-size:11px;color:var(--muted);font-weight:800;
+  margin-bottom:6px;text-transform:uppercase;letter-spacing:1px;
+}
+.step-title{
+  font-size:20px;font-weight:800;
+  background:linear-gradient(135deg,var(--text),var(--accent2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  margin-bottom:12px;
+}
+.formula{
+  background:var(--bg2);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:14px 18px;
+  font-family:'JetBrains Mono',Consolas,monospace;
+  font-size:14px;
+  white-space:pre-wrap;
+  line-height:1.6;
+  color:var(--cyan);
+}
+.nav-buttons{display:flex;gap:10px;margin-top:14px}
+
+/* === Legend === */
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+
+/* === Graph === */
+.graph-wrap{
+  overflow:auto;
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  background:var(--bg2);
+  padding:8px;
+}
+svg{display:block;width:100%;min-width:760px;height:auto}
+.state-node{fill:var(--surface2);stroke:var(--accent2);stroke-width:2.5}
+.state-final{stroke:var(--green);stroke-width:4}
+.state-label{font-size:14px;font-weight:800;fill:var(--text);font-family:'Inter',sans-serif}
+.edge-label{font-size:13px;font-weight:800;fill:var(--cyan);font-family:'JetBrains Mono',monospace}
+.edge{stroke:var(--text2);stroke-width:2;fill:none}
+.start-arrow{stroke:var(--accent);stroke-width:2.5;fill:none}
+.small{font-size:12px;fill:var(--muted);font-family:'Inter',sans-serif}
+
+/* === Section Note === */
+.section-note{
+  border-left:3px solid var(--accent);
+  padding:14px 18px;
+  background:rgba(108,92,231,0.06);
+  border-radius:0 var(--radius-sm) var(--radius-sm) 0;
+  margin-bottom:18px;
+  font-size:14px;
+  color:var(--text2);
+  line-height:1.6;
+}
+
+/* === Results === */
+.result{
+  border-radius:var(--radius);padding:18px 22px;margin-top:14px;font-weight:700;
+  border:1px solid transparent;
+  backdrop-filter:blur(8px);
+}
+.accept{background:var(--greenbg);color:var(--green);border-color:var(--green-border)}
+.reject{background:var(--redbg);color:var(--red);border-color:var(--red-border)}
+.invalid{background:var(--yellowbg);color:var(--yellow);border-color:var(--yellow-border)}
+.path{
+  margin-top:12px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  padding:14px;border-radius:var(--radius-sm);
+  font-family:'JetBrains Mono',Consolas,monospace;
+  font-size:13px;
+  overflow:auto;
+  color:var(--cyan);
+}
+
+/* === KPI === */
+.kpi{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:20px;
+  text-align:center;
+  transition:all 0.3s;
+}
+.kpi:hover{
+  border-color:var(--accent);
+  box-shadow:0 0 20px var(--accent-glow);
+  transform:translateY(-2px);
+}
+.kpi .small{
+  display:block;
+  font-size:11px;
+  color:var(--muted);
+  text-transform:uppercase;
+  letter-spacing:0.8px;
+  font-weight:700;
+  margin-bottom:8px;
+}
+.kpi strong{
+  display:block;
+  font-size:32px;
+  font-weight:900;
+  background:linear-gradient(135deg,var(--accent2),var(--cyan));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+
+/* === Footer === */
+footer{
+  text-align:center;
+  color:var(--muted);
+  padding:30px 20px;
+  font-size:13px;
+  font-weight:500;
+  border-top:1px solid var(--border);
+}
+footer span{
+  background:linear-gradient(135deg,var(--accent2),var(--cyan));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  font-weight:700;
+}
+
+/* === Scrollbar === */
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:var(--bg2);border-radius:4px}
+::-webkit-scrollbar-thumb{background:var(--muted);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--accent2)}
+
+/* === Responsive === */
+@media(max-width:850px){
+  .grid-2,.grid-3{grid-template-columns:1fr}
+  .header-content{padding:28px 16px 28px}
+  header h1{font-size:26px}
+  .card{padding:18px}
+  .kpi strong{font-size:24px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+  <div class="header-content">
+    <div class="header-badge">Automata Theory</div>
+    <h1>NFA → DFA Conversion Simulator</h1>
+    <p><span>Subset Construction</span> • Step-by-Step Processing • DFA Visualization • String Testing</p>
+  </div>
+</header>
+
+<main class="container">
+
+<section class="card">
+  <h2><span class="section-num">1</span>Define Your NFA</h2>
+  <div class="section-note">
+    Enter states and symbols as comma-separated values. NFA transitions may contain multiple destination states for the same state and input symbol.
+    This simulator implements the standard NFA without ε-transitions.
+  </div>
+
+  <div class="grid grid-2">
+    <div>
+      <label for="statesInput">States</label>
+      <input id="statesInput" value="q0,q1,q2" placeholder="q0,q1,q2,q3">
+      <div class="help">Example: q0,q1,q2,q3</div>
+    </div>
+    <div>
+      <label for="alphabetInput">Alphabet</label>
+      <input id="alphabetInput" value="0,1" placeholder="0,1">
+      <div class="help">Example: 0,1</div>
+    </div>
+    <div>
+      <label for="startInput">Start State</label>
+      <input id="startInput" value="q0" placeholder="q0">
+    </div>
+    <div>
+      <label for="finalInput">Final States</label>
+      <input id="finalInput" value="q2" placeholder="q2,q3">
+      <div class="help">Multiple final states: q2,q3</div>
+    </div>
+  </div>
+
+  <h3>NFA Transition Function</h3>
+  <div class="help" style="margin-bottom:10px">For multiple destinations, separate states with commas. Example: q0 + 0 → q0,q1</div>
+  <div style="overflow:auto">
+    <table id="transitionTable">
+      <thead>
+        <tr><th>From</th><th>Input</th><th>To State(s)</th><th>Action</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="secondary" id="addTransition">+ Add Transition</button>
+    <button type="button" class="secondary" id="exampleBtn">Load Example</button>
+    <button type="button" class="secondary" id="clearBtn">Clear All</button>
+    <button type="button" class="primary" id="convertBtn">⚡ Convert NFA → DFA</button>
+  </div>
+  <div id="inputMessage" class="message" aria-live="polite"></div>
+</section>
+
+<section class="card">
+  <h2><span class="section-num">2</span>NFA Visualization</h2>
+  <div class="legend">
+    <span class="badge start">→ Start State</span>
+    <span class="badge final">◎ Final State</span>
+  </div>
+  <div class="graph-wrap" id="nfaGraph">
+    <div class="empty">Enter an NFA and click "Convert NFA → DFA".</div>
+  </div>
+</section>
+
+<section class="card">
+  <h2><span class="section-num">3</span>Step-by-Step Subset Construction</h2>
+  <div class="step-panel" id="stepPanel">
+    <div class="small">No conversion generated yet.</div>
+  </div>
+  <div class="nav-buttons">
+    <button type="button" class="secondary" id="prevStep" disabled>← Previous</button>
+    <button type="button" class="primary" id="nextStep" disabled>Next →</button>
+  </div>
+</section>
+
+<section class="card">
+  <h2><span class="section-num">4</span>Generated DFA</h2>
+  <div class="grid grid-3" id="stats">
+    <div class="kpi"><span class="small">NFA States</span><strong>—</strong></div>
+    <div class="kpi"><span class="small">DFA States</span><strong>—</strong></div>
+    <div class="kpi"><span class="small">DFA Final States</span><strong>—</strong></div>
+  </div>
+
+  <h3>DFA Transition Table</h3>
+  <div style="overflow:auto">
+    <table id="dfaTable">
+      <thead></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <h3>DFA Graph</h3>
+  <div class="legend">
+    <span class="badge start">→ Start State</span>
+    <span class="badge final">◎ Final State</span>
+  </div>
+  <div class="graph-wrap" id="dfaGraph">
+    <div class="empty">DFA will appear here after conversion.</div>
+  </div>
+</section>
+
+<section class="card">
+  <h2><span class="section-num">5</span>String Tester</h2>
+  <div class="section-note">
+    Test a string on both machines. For a single-character alphabet such as {0,1}, enter 010101.
+    For multi-character symbols, separate symbols with spaces, for example: <b>id plus minus</b>.
+  </div>
+  <div class="grid grid-2">
+    <div>
+      <label for="testString">Input String</label>
+      <input id="testString" value="0101" placeholder="0101">
+    </div>
+    <div style="display:flex;align-items:end">
+      <button type="button" class="success" id="testBtn" style="width:100%">▶ Test String</button>
+    </div>
+  </div>
+  <div id="testResult" aria-live="polite"></div>
+</section>
+
+<section class="card">
+  <h2><span class="section-num">6</span>Test Cases & Validation</h2>
+  <div class="actions">
+    <button type="button" class="secondary" id="runTestsBtn">🧪 Run Built-in Tests</button>
+  </div>
+  <div id="testCases" style="margin-top:14px"></div>
+</section>
+
+</main>
+
+<footer>
+  <span>NFA → DFA Simulator</span> • Automata Theory & Computability
+</footer>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+
+  let conversion = null;
+  let currentStep = 0;
+
+  function unique(arr) {
+    return [...new Set(arr)];
+  }
+
+  function splitCSV(value) {
+    return unique(value.split(",").map(x => x.trim()).filter(Boolean));
+  }
+
+  function escapeHTML(value) {
+    return String(value)
+      .replaceAll("&","&amp;")
+      .replaceAll("<","&lt;")
+      .replaceAll(">","&gt;")
+      .replaceAll('"',"&quot;")
+      .replaceAll("'","&#039;");
+  }
+
+  function setMessage(el, text, type) {
+    el.textContent = text;
+    el.className = "message show " + type;
+  }
+
+  function clearMessage(el) {
+    el.textContent = "";
+    el.className = "message";
+  }
+
+  function stateKey(set) {
+    return [...set].sort().join(",");
+  }
+
+  function stateLabel(setOrKey) {
+    const key = setOrKey instanceof Set ? stateKey(setOrKey) : String(setOrKey);
+    if (key === "") return "∅";
+    return "{" + key.split(",").join(", ") + "}";
+  }
+
+  function parseNFA() {
+    const states = splitCSV($("statesInput").value);
+    const alphabet = splitCSV($("alphabetInput").value);
+    const start = $("startInput").value.trim();
+    const finals = splitCSV($("finalInput").value);
+
+    const transitions = {};
+    const rows = [...$("transitionTable").querySelectorAll("tbody tr")];
+
+    rows.forEach(row => {
+      const from = row.querySelector(".from")?.value.trim() || "";
+      const symbol = row.querySelector(".symbol")?.value.trim() || "";
+      const toRaw = row.querySelector(".to")?.value.trim() || "";
+
+      if (!from && !symbol && !toRaw) return;
+
+      const key = from + "|" + symbol;
+      if (!transitions[key]) transitions[key] = new Set();
+
+      toRaw.split(",")
+        .map(x => x.trim())
+        .filter(Boolean)
+        .forEach(x => transitions[key].add(x));
+    });
+
+    return {states, alphabet, start, finals, transitions};
+  }
+
+  function validateNFA(nfa) {
+    if (nfa.states.length === 0) return "Enter at least one NFA state.";
+    if (nfa.alphabet.length === 0) return "Enter at least one alphabet symbol.";
+    if (!nfa.start) return "Enter a start state.";
+    if (!nfa.states.includes(nfa.start)) {
+      return "Start state \"" + nfa.start + "\" is not present in the state list.";
+    }
+
+    if (nfa.finals.some(f => !nfa.states.includes(f))) {
+      return "Every final state must exist in the state list.";
+    }
+
+    for (const [key, destinations] of Object.entries(nfa.transitions)) {
+      const parts = key.split("|");
+      const from = parts[0];
+      const symbol = parts.slice(1).join("|");
+
+      if (!nfa.states.includes(from)) {
+        return "Transition uses undefined source state: " + from;
+      }
+
+      if (!nfa.alphabet.includes(symbol)) {
+        return "Transition uses undefined alphabet symbol: " + symbol;
+      }
+
+      for (const dest of destinations) {
+        if (!nfa.states.includes(dest)) {
+          return "Transition " + from + " + " + symbol + " uses undefined state: " + dest;
+        }
+      }
+    }
+
+    return "";
+  }
+
+  function addTransitionRow(from="", symbol="", to="") {
+    const tbody = $("transitionTable").querySelector("tbody");
+    const tr = document.createElement("tr");
+
+    const td1 = document.createElement("td");
+    const input1 = document.createElement("input");
+    input1.className = "from";
+    input1.value = from;
+    input1.placeholder = "q0";
+    td1.appendChild(input1);
+
+    const td2 = document.createElement("td");
+    const input2 = document.createElement("input");
+    input2.className = "symbol";
+    input2.value = symbol;
+    input2.placeholder = "0";
+    td2.appendChild(input2);
+
+    const td3 = document.createElement("td");
+    const input3 = document.createElement("input");
+    input3.className = "to";
+    input3.value = to;
+    input3.placeholder = "q0,q1";
+    td3.appendChild(input3);
+
+    const td4 = document.createElement("td");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "danger";
+    remove.textContent = "✕ Remove";
+    remove.addEventListener("click", () => {
+      tr.style.animation = "cardIn 0.2s ease reverse";
+      setTimeout(() => tr.remove(), 180);
+    });
+    td4.appendChild(remove);
+
+    tr.append(td1,td2,td3,td4);
+    tr.style.animation = "cardIn 0.3s ease";
+    tbody.appendChild(tr);
+  }
+
+  function loadExample() {
+    $("statesInput").value = "q0,q1,q2";
+    $("alphabetInput").value = "0,1";
+    $("startInput").value = "q0";
+    $("finalInput").value = "q2";
+
+    const tbody = $("transitionTable").querySelector("tbody");
+    tbody.innerHTML = "";
+
+    addTransitionRow("q0","0","q0,q1");
+    addTransitionRow("q0","1","q0");
+    addTransitionRow("q1","1","q2");
+    addTransitionRow("q2","0","q2");
+    addTransitionRow("q2","1","q2");
+
+    clearMessage($("inputMessage"));
+    conversion = null;
+    currentStep = 0;
+    $("nfaGraph").innerHTML = '<div class="empty">Click "Convert NFA → DFA" to visualize.</div>';
+    $("dfaGraph").innerHTML = '<div class="empty">DFA will appear here after conversion.</div>';
+    $("dfaTable").querySelector("thead").innerHTML = "";
+    $("dfaTable").querySelector("tbody").innerHTML = "";
+    $("testResult").innerHTML = "";
+    updateStepControls();
+  }
+
+  function clearAll() {
+    $("statesInput").value = "";
+    $("alphabetInput").value = "";
+    $("startInput").value = "";
+    $("finalInput").value = "";
+    $("transitionTable").querySelector("tbody").innerHTML = "";
+    $("nfaGraph").innerHTML = '<div class="empty">Enter an NFA and click "Convert NFA → DFA".</div>';
+    $("dfaGraph").innerHTML = '<div class="empty">DFA will appear here after conversion.</div>';
+    $("dfaTable").querySelector("thead").innerHTML = "";
+    $("dfaTable").querySelector("tbody").innerHTML = "";
+    $("testResult").innerHTML = "";
+    $("testCases").innerHTML = "";
+    conversion = null;
+    currentStep = 0;
+    clearMessage($("inputMessage"));
+    updateStepControls();
+  }
+
+  function move(nfa, set, symbol) {
+    const result = new Set();
+    for (const state of set) {
+      const destinations = nfa.transitions[state + "|" + symbol];
+      if (destinations) {
+        destinations.forEach(s => result.add(s));
+      }
+    }
+    return result;
+  }
+
+  function subsetConstruction(nfa) {
+    const startSet = new Set([nfa.start]);
+
+    const queue = [startSet];
+    const seen = new Set([stateKey(startSet)]);
+    const dfaStates = [startSet];
+    const dfaTransitions = {};
+    const steps = [];
+
+    steps.push({
+      title: "Initialize DFA",
+      description: "The DFA starts with a state containing the NFA start state.",
+      formula: "DFA start state = " + stateLabel(startSet)
+    });
+
+    while (queue.length > 0) {
+      const current = queue.shift();
+      const currentKey = stateKey(current);
+
+      if (!dfaTransitions[currentKey]) {
+        dfaTransitions[currentKey] = {};
+      }
+
+      steps.push({
+        title: "Process DFA state " + stateLabel(current),
+        description: "For every alphabet symbol, find all NFA destinations from every state in this subset.",
+        formula: "Current DFA state = " + stateLabel(current)
+      });
+
+      for (const symbol of nfa.alphabet) {
+        const destination = move(nfa, current, symbol);
+        const destinationKey = stateKey(destination);
+
+        dfaTransitions[currentKey][symbol] = destinationKey;
+
+        steps.push({
+          title: "Process input symbol " + symbol,
+          description:
+            "Calculate the union of all NFA transitions on symbol " + symbol + ".",
+          formula:
+            "δ(" + stateLabel(current) + ", " + symbol + ") = " +
+            stateLabel(destination)
+        });
+
+        if (!seen.has(destinationKey)) {
+          seen.add(destinationKey);
+          dfaStates.push(destination);
+          queue.push(destination);
+
+          steps.push({
+            title: "Create new DFA state",
+            description: "This subset has not appeared before, so it becomes a new DFA state.",
+            formula: stateLabel(destination)
+          });
+        }
+      }
+    }
+
+    const finalStates = dfaStates.filter(set =>
+      [...set].some(state => nfa.finals.includes(state))
+    );
+
+    return {
+      nfa,
+      dfaStates,
+      dfaTransitions,
+      finalStates,
+      steps
+    };
+  }
+
+  function convert() {
+    const nfa = parseNFA();
+    const error = validateNFA(nfa);
+
+    if (error) {
+      setMessage($("inputMessage"), error, "error");
+      return;
+    }
+
+    conversion = subsetConstruction(nfa);
+    currentStep = 0;
+
+    renderNFAGraph();
+    renderDFATable();
+    renderDFAGraph();
+    renderStats();
+    renderStep();
+    updateStepControls();
+
+    setMessage(
+      $("inputMessage"),
+      "✓ Conversion successful. The DFA was generated using subset construction.",
+      "ok"
+    );
+  }
+
+  function renderStats() {
+    const count = conversion.dfaStates.length;
+    const finalCount = conversion.finalStates.length;
+
+    $("stats").innerHTML = `
+      <div class="kpi"><span class="small">NFA States</span><strong>${conversion.nfa.states.length}</strong></div>
+      <div class="kpi"><span class="small">DFA States</span><strong>${count}</strong></div>
+      <div class="kpi"><span class="small">DFA Final States</span><strong>${finalCount}</strong></div>
+    `;
+  }
+
+  function renderDFATable() {
+    const nfa = conversion.nfa;
+    const thead = $("dfaTable").querySelector("thead");
+    const tbody = $("dfaTable").querySelector("tbody");
+
+    thead.innerHTML = "";
+    tbody.innerHTML = "";
+
+    const header = document.createElement("tr");
+    header.innerHTML = "<th>DFA State</th><th>NFA States</th>" +
+      nfa.alphabet.map(a => "<th>δ(" + escapeHTML(a) + ")</th>").join("");
+    thead.appendChild(header);
+
+    conversion.dfaStates.forEach((set, index) => {
+      const key = stateKey(set);
+      const isStart = index === 0;
+      const isFinal = conversion.finalStates.some(s => stateKey(s) === key);
+
+      const tr = document.createElement("tr");
+
+      let html = `<td>
+        <b>${isStart ? "→ " : ""}D${index}</b>
+        ${isFinal ? '<span class="badge final">FINAL</span>' : ""}
+      </td>`;
+      html += `<td style="color:var(--accent2);font-family:'JetBrains Mono',monospace;font-size:13px">${escapeHTML(stateLabel(set))}</td>`;
+
+      for (const symbol of nfa.alphabet) {
+        const destKey = conversion.dfaTransitions[key]?.[symbol] ?? "";
+        const destIndex = conversion.dfaStates.findIndex(s => stateKey(s) === destKey);
+        html += `<td><b>${destIndex >= 0 ? "D" + destIndex : "∅"}</b></td>`;
+      }
+
+      tr.innerHTML = html;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderStep() {
+    const steps = conversion?.steps || [];
+
+    if (!steps.length) {
+      $("stepPanel").innerHTML = '<div class="small" style="color:var(--muted)">No conversion generated yet.</div>';
+      return;
+    }
+
+    const step = steps[currentStep];
+    const progress = ((currentStep + 1) / steps.length * 100).toFixed(0);
+
+    $("stepPanel").innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div class="step-number">STEP ${currentStep + 1} OF ${steps.length}</div>
+        <div style="font-size:12px;color:var(--accent2);font-weight:700">${progress}%</div>
+      </div>
+      <div style="height:4px;background:var(--bg2);border-radius:2px;margin-bottom:16px;overflow:hidden">
+        <div style="height:100%;width:${progress}%;background:linear-gradient(90deg,var(--accent),var(--cyan));border-radius:2px;transition:width 0.4s ease"></div>
+      </div>
+      <div class="step-title">${escapeHTML(step.title)}</div>
+      <div style="margin-bottom:12px;color:var(--text2)">${escapeHTML(step.description)}</div>
+      <div class="formula">${escapeHTML(step.formula)}</div>
+    `;
+  }
+
+  function updateStepControls() {
+    const has = Boolean(conversion?.steps?.length);
+    $("prevStep").disabled = !has || currentStep <= 0;
+    $("nextStep").disabled = !has || currentStep >= conversion.steps.length - 1;
+    if (has) renderStep();
+  }
+
+  /* ========== SVG Graph Drawing ========== */
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  // Colors for the dark theme SVG
+  const GRAPH_COLORS = {
+    nodeFill: '#1a2240',
+    nodeStroke: '#a29bfe',
+    nodeStrokeFinal: '#00b894',
+    labelFill: '#e8ecf4',
+    edgeStroke: '#5a6580',
+    edgeLabelFill: '#00cec9',
+    edgeLabelBg: '#101624',
+    startArrowStroke: '#6c5ce7',
+    startArrowFill: '#6c5ce7',
+    smallFill: '#5a6580',
+    arrowFill: '#5a6580',
+  };
+
+  function createSVG(width,height) {
+    const svg = document.createElementNS(SVG_NS,"svg");
+    svg.setAttribute("viewBox",`0 0 ${width} ${height}`);
+    svg.setAttribute("width",width);
+    svg.setAttribute("height",height);
+    svg.setAttribute("role","img");
+    return svg;
+  }
+
+  function addMarker(svg,id,color=GRAPH_COLORS.arrowFill) {
+    // Check if defs already exists
+    let defs = svg.querySelector("defs");
+    if (!defs) {
+      defs = document.createElementNS(SVG_NS,"defs");
+      svg.appendChild(defs);
+    }
+    const marker = document.createElementNS(SVG_NS,"marker");
+    marker.setAttribute("id",id);
+    marker.setAttribute("markerWidth","8");
+    marker.setAttribute("markerHeight","8");
+    marker.setAttribute("refX","7");
+    marker.setAttribute("refY","3.5");
+    marker.setAttribute("orient","auto");
+    const path = document.createElementNS(SVG_NS,"path");
+    path.setAttribute("d","M0,0 L7,3.5 L0,7 Z");
+    path.setAttribute("fill",color);
+    marker.appendChild(path);
+    defs.appendChild(marker);
+  }
+
+  function addText(svg,x,y,text,className,anchor="middle") {
+    const t = document.createElementNS(SVG_NS,"text");
+    t.setAttribute("x",x);
+    t.setAttribute("y",y);
+    t.setAttribute("text-anchor",anchor);
+    t.setAttribute("class",className);
+    t.textContent=text;
+    svg.appendChild(t);
+    return t;
+  }
+
+  function addEdgeLabel(svg,x,y,text,className) {
+    const pad = 5;
+    const charW = 9;
+    const textW = text.length * charW;
+    const textH = 15;
+    const rect = document.createElementNS(SVG_NS,"rect");
+    rect.setAttribute("x", x - textW/2 - pad);
+    rect.setAttribute("y", y - textH + 2);
+    rect.setAttribute("width", textW + pad*2);
+    rect.setAttribute("height", textH + pad);
+    rect.setAttribute("rx", 5);
+    rect.setAttribute("fill", GRAPH_COLORS.edgeLabelBg);
+    rect.setAttribute("stroke", "rgba(99,122,180,0.2)");
+    rect.setAttribute("stroke-width", "1");
+    svg.appendChild(rect);
+    addText(svg, x, y, text, className);
+  }
+
+  function drawNode(svg,x,y,r,label,final=false) {
+    // Glow effect
+    if (final) {
+      const glow = document.createElementNS(SVG_NS,"circle");
+      glow.setAttribute("cx",x);
+      glow.setAttribute("cy",y);
+      glow.setAttribute("r",r+6);
+      glow.setAttribute("fill","none");
+      glow.setAttribute("stroke",GRAPH_COLORS.nodeStrokeFinal);
+      glow.setAttribute("stroke-width","1");
+      glow.setAttribute("opacity","0.3");
+      svg.appendChild(glow);
+    }
+
+    const circle = document.createElementNS(SVG_NS,"circle");
+    circle.setAttribute("cx",x);
+    circle.setAttribute("cy",y);
+    circle.setAttribute("r",r);
+    circle.setAttribute("fill",GRAPH_COLORS.nodeFill);
+    circle.setAttribute("stroke",final ? GRAPH_COLORS.nodeStrokeFinal : GRAPH_COLORS.nodeStroke);
+    circle.setAttribute("stroke-width", final ? "3" : "2.5");
+    svg.appendChild(circle);
+
+    if (final) {
+      const inner = document.createElementNS(SVG_NS,"circle");
+      inner.setAttribute("cx",x);
+      inner.setAttribute("cy",y);
+      inner.setAttribute("r",r-7);
+      inner.setAttribute("fill","none");
+      inner.setAttribute("stroke",GRAPH_COLORS.nodeStrokeFinal);
+      inner.setAttribute("stroke-width","2");
+      svg.appendChild(inner);
+    }
+
+    const t = document.createElementNS(SVG_NS,"text");
+    t.setAttribute("x",x);
+    t.setAttribute("y",y+5);
+    t.setAttribute("text-anchor","middle");
+    t.setAttribute("fill",GRAPH_COLORS.labelFill);
+    t.setAttribute("font-size","14px");
+    t.setAttribute("font-weight","800");
+    t.setAttribute("font-family","'Inter',sans-serif");
+    t.textContent = label;
+    svg.appendChild(t);
+  }
+
+  function drawStartArrow(svg,x,y,r,markerId) {
+    const line = document.createElementNS(SVG_NS,"line");
+    line.setAttribute("x1",x-r-55);
+    line.setAttribute("y1",y);
+    line.setAttribute("x2",x-r-4);
+    line.setAttribute("y2",y);
+    line.setAttribute("stroke",GRAPH_COLORS.startArrowStroke);
+    line.setAttribute("stroke-width","2.5");
+    line.setAttribute("fill","none");
+    line.setAttribute("marker-end",`url(#${markerId})`);
+    svg.appendChild(line);
+  }
+
+  function renderNFAGraph() {
+    const nfa = conversion.nfa;
+    const states = nfa.states;
+    const width = Math.max(800, states.length * 170);
+    const height = 360;
+    const svg = createSVG(width,height);
+
+    addMarker(svg,"nfaArrow",GRAPH_COLORS.arrowFill);
+    addMarker(svg,"nfaStartArrow",GRAPH_COLORS.startArrowFill);
+
+    const positions = {};
+    const cx = width / 2;
+    const cy = 190;
+    const radius = Math.min(120, Math.max(70, width / 4));
+
+    states.forEach((s,i) => {
+      const angle = (-Math.PI/2) + (2*Math.PI*i/Math.max(states.length,1));
+      positions[s] = {
+        x: cx + radius*Math.cos(angle),
+        y: cy + radius*Math.sin(angle)
+      };
+    });
+
+    const edgeGroups = {};
+    for (const [key,set] of Object.entries(nfa.transitions)) {
+      const [from,symbol] = key.split("|");
+      for (const to of set) {
+        const pair = from + "->" + to;
+        if (!edgeGroups[pair]) edgeGroups[pair] = [];
+        edgeGroups[pair].push(symbol);
+      }
+    }
+
+    Object.entries(edgeGroups).forEach(([pair,symbols]) => {
+      const [from,to] = pair.split("->");
+      const p1 = positions[from], p2 = positions[to];
+      if (!p1 || !p2) return;
+
+      if (from === to) {
+        const path = document.createElementNS(SVG_NS,"path");
+        const d = `M ${p1.x-20} ${p1.y-20} C ${p1.x-75} ${p1.y-85}, ${p1.x+75} ${p1.y-85}, ${p1.x+20} ${p1.y-20}`;
+        path.setAttribute("d",d);
+        path.setAttribute("class","edge");
+        path.setAttribute("marker-end","url(#nfaArrow)");
+        svg.appendChild(path);
+        addEdgeLabel(svg,p1.x,p1.y-78,symbols.join(","),"edge-label");
+      } else {
+        const dx=p2.x-p1.x, dy=p2.y-p1.y;
+        const dist=Math.hypot(dx,dy)||1;
+        const ux=dx/dist, uy=dy/dist;
+        const nx=-uy, ny=ux;
+        const reverseKey = to + "->" + from;
+        const hasBidi = edgeGroups.hasOwnProperty(reverseKey);
+        const curveOffset = hasBidi ? 20 : 0;
+        const startX=p1.x+ux*34, startY=p1.y+uy*34;
+        const endX=p2.x-ux*34, endY=p2.y-uy*34;
+        const cpx=(startX+endX)/2 + nx*curveOffset;
+        const cpy=(startY+endY)/2 + ny*curveOffset;
+        const path=document.createElementNS(SVG_NS,"path");
+        path.setAttribute("d",`M ${startX} ${startY} Q ${cpx} ${cpy} ${endX} ${endY}`);
+        path.setAttribute("class","edge");
+        path.setAttribute("marker-end","url(#nfaArrow)");
+        svg.appendChild(path);
+        const labelOffset = 14;
+        const lx = cpx + nx*labelOffset;
+        const ly = cpy + ny*labelOffset;
+        addEdgeLabel(svg,lx,ly,symbols.join(","),"edge-label");
+      }
+    });
+
+    states.forEach(s => {
+      const p=positions[s];
+      const final=nfa.finals.includes(s);
+      drawNode(svg,p.x,p.y,32,s,final);
+      if(s===nfa.start) drawStartArrow(svg,p.x,p.y,32,"nfaStartArrow");
+    });
+
+    $("nfaGraph").innerHTML="";
+    $("nfaGraph").appendChild(svg);
+  }
+
+  function renderDFAGraph() {
+    const states = conversion.dfaStates;
+    const nfa = conversion.nfa;
+
+    // 1. Layered BFS layout starting from the start state
+    const startKey = stateKey(states[0]);
+    const layers = {};
+    const queue = [startKey];
+    layers[startKey] = 0;
+
+    while (queue.length > 0) {
+      const curr = queue.shift();
+      const currLayer = layers[curr];
+      for (const symbol of nfa.alphabet) {
+        const next = conversion.dfaTransitions[curr]?.[symbol];
+        if (next && layers[next] === undefined) {
+          layers[next] = currLayer + 1;
+          queue.push(next);
+        }
+      }
+    }
+
+    // Handle any unreachable states (if any)
+    let maxLayer = 0;
+    states.forEach(set => {
+      const k = stateKey(set);
+      if (layers[k] === undefined) {
+        layers[k] = (maxLayer || 0) + 1;
+      }
+      if (layers[k] > maxLayer) maxLayer = layers[k];
+    });
+
+    // Group state keys by layer
+    const layerGroups = [];
+    for (let l = 0; l <= maxLayer; l++) layerGroups[l] = [];
+    states.forEach(set => {
+      const k = stateKey(set);
+      const l = layers[k] ?? 0;
+      layerGroups[l].push(k);
+    });
+
+    const numLayers = layerGroups.length;
+    const maxInLayer = Math.max(...layerGroups.map(g => g.length), 1);
+
+    const width = Math.max(920, Math.min(1600, numLayers * 230 + 160));
+    const height = Math.max(440, maxInLayer * 200 + 160);
+    const svg = createSVG(width, height);
+
+    addMarker(svg, "dfaArrow", GRAPH_COLORS.arrowFill);
+    addMarker(svg, "dfaStartArrow", GRAPH_COLORS.startArrowFill);
+
+    const positions = {};
+    const loopDirection = {}; // 'up' or 'down'
+    const xSpacing = (width - 180) / Math.max(numLayers, 1);
+    const startX = 130;
+    const cy = height / 2;
+
+    layerGroups.forEach((group, lIdx) => {
+      const x = startX + lIdx * xSpacing;
+      const count = group.length;
+      group.forEach((key, sIdx) => {
+        let y;
+        if (count === 1) {
+          y = cy;
+          loopDirection[key] = 'up';
+        } else {
+          const ySpacing = Math.min(180, (height - 200) / (count - 1 || 1));
+          y = cy + (sIdx - (count - 1) / 2) * ySpacing;
+          loopDirection[key] = y <= cy ? 'up' : 'down';
+        }
+        positions[key] = { x, y };
+      });
+    });
+
+    const edgeData = {};
+    states.forEach(set => {
+      const from = stateKey(set);
+      for (const symbol of nfa.alphabet) {
+        const to = conversion.dfaTransitions[from]?.[symbol] ?? "";
+        const pair = from + "->" + to;
+        if (!edgeData[pair]) edgeData[pair] = [];
+        edgeData[pair].push(symbol);
+      }
+    });
+
+    // Draw edges
+    Object.entries(edgeData).forEach(([pair, symbols]) => {
+      const split = pair.split("->");
+      const from = split[0];
+      const to = split.slice(1).join("->");
+      const p1 = positions[from];
+      const p2 = positions[to];
+      if (!p1 || !p2) return;
+
+      if (from === to) {
+        // Self-loop: point in direction opposite of subset label
+        const dir = loopDirection[from] || 'up';
+        const path = document.createElementNS(SVG_NS, "path");
+        if (dir === 'down') {
+          const d = `M ${p1.x - 20} ${p1.y + 24} C ${p1.x - 45} ${p1.y + 85}, ${p1.x + 45} ${p1.y + 85}, ${p1.x + 20} ${p1.y + 24}`;
+          path.setAttribute("d", d);
+          path.setAttribute("class", "edge");
+          path.setAttribute("marker-end", "url(#dfaArrow)");
+          svg.appendChild(path);
+          addEdgeLabel(svg, p1.x, p1.y + 78, symbols.join(","), "edge-label");
+        } else {
+          const d = `M ${p1.x - 20} ${p1.y - 24} C ${p1.x - 45} ${p1.y - 85}, ${p1.x + 45} ${p1.y - 85}, ${p1.x + 20} ${p1.y - 24}`;
+          path.setAttribute("d", d);
+          path.setAttribute("class", "edge");
+          path.setAttribute("marker-end", "url(#dfaArrow)");
+          svg.appendChild(path);
+          addEdgeLabel(svg, p1.x, p1.y - 78, symbols.join(","), "edge-label");
+        }
+      } else {
+        const dx = p2.x - p1.x, dy = p2.y - p1.y, dist = Math.hypot(dx, dy) || 1;
+        const ux = dx / dist, uy = dy / dist;
+        const nx = -uy, ny = ux;
+        const reverseKey = to + "->" + from;
+        const hasBidi = edgeData.hasOwnProperty(reverseKey);
+        const curveOffset = hasBidi ? 26 : 0;
+        const sx = p1.x + ux * 38, sy = p1.y + uy * 38;
+        const ex = p2.x - ux * 38, ey = p2.y - uy * 38;
+        const cpx = (sx + ex) / 2 + nx * curveOffset;
+        const cpy = (sy + ey) / 2 + ny * curveOffset;
+
+        const path = document.createElementNS(SVG_NS, "path");
+        path.setAttribute("d", `M ${sx} ${sy} Q ${cpx} ${cpy} ${ex} ${ey}`);
+        path.setAttribute("class", "edge");
+        path.setAttribute("marker-end", "url(#dfaArrow)");
+        svg.appendChild(path);
+
+        const labelOffset = hasBidi ? 15 : -16;
+        const lx = cpx + nx * labelOffset;
+        const ly = cpy + ny * labelOffset;
+        addEdgeLabel(svg, lx, ly, symbols.join(","), "edge-label");
+      }
+    });
+
+    // Draw nodes and labels
+    states.forEach((set, i) => {
+      const key = stateKey(set);
+      const p = positions[key];
+      const dir = loopDirection[key] || 'up';
+      const final = conversion.finalStates.some(s => stateKey(s) === key);
+      drawNode(svg, p.x, p.y, 38, "D" + i, final);
+
+      // Subset label positioned opposite to self loop
+      const labelText = stateLabel(set);
+      const labelY = dir === 'down' ? p.y - 58 : p.y + 58;
+
+      // Draw background pill for subset label
+      const charW = 7.5;
+      const pillPadX = 8;
+      const pillPadY = 4;
+      const textW = labelText.length * charW;
+      const pillRect = document.createElementNS(SVG_NS, "rect");
+      pillRect.setAttribute("x", p.x - textW / 2 - pillPadX);
+      pillRect.setAttribute("y", labelY - 12);
+      pillRect.setAttribute("width", textW + pillPadX * 2);
+      pillRect.setAttribute("height", 18 + pillPadY);
+      pillRect.setAttribute("rx", 8);
+      pillRect.setAttribute("fill", "rgba(16,22,36,0.85)");
+      pillRect.setAttribute("stroke", "rgba(99,122,180,0.2)");
+      pillRect.setAttribute("stroke-width", "1");
+      svg.appendChild(pillRect);
+
+      const subLabel = document.createElementNS(SVG_NS, "text");
+      subLabel.setAttribute("x", p.x);
+      subLabel.setAttribute("y", labelY);
+      subLabel.setAttribute("text-anchor", "middle");
+      subLabel.setAttribute("fill", "#a29bfe");
+      subLabel.setAttribute("font-size", "12px");
+      subLabel.setAttribute("font-weight", "600");
+      subLabel.setAttribute("font-family", "'JetBrains Mono',monospace");
+      subLabel.textContent = labelText;
+      svg.appendChild(subLabel);
+
+      if (i === 0) drawStartArrow(svg, p.x, p.y, 38, "dfaStartArrow");
+    });
+
+    $("dfaGraph").innerHTML = "";
+    $("dfaGraph").appendChild(svg);
+  }
+
+  /* ========== String Testing ========== */
+
+  function tokenizeInput(input, alphabet) {
+    if (alphabet.length === 0) return [];
+
+    const trimmed=input.trim();
+    if (trimmed === "") return [];
+
+    const singleChar=alphabet.every(s => [...s].length===1);
+    if(singleChar) return [...trimmed];
+
+    return trimmed.split(/\s+/);
+  }
+
+  function simulateNFA(inputTokens) {
+    const nfa=conversion.nfa;
+    let current=new Set([nfa.start]);
+    const path=[stateLabel(current)];
+
+    for(const symbol of inputTokens){
+      current=move(nfa,current,symbol);
+      path.push(stateLabel(current));
+    }
+
+    const accepted=[...current].some(s=>nfa.finals.includes(s));
+    return {accepted,path};
+  }
+
+  function simulateDFA(inputTokens) {
+    const dfa=conversion;
+    let currentKey=stateKey(new Set([dfa.nfa.start]));
+    const path=[stateLabel(currentKey)];
+
+    for(const symbol of inputTokens){
+      const nextKey=dfa.dfaTransitions[currentKey]?.[symbol];
+
+      if(nextKey === undefined){
+        return {accepted:false,path:[...path,"INVALID"],invalidSymbol:symbol};
+      }
+
+      currentKey=nextKey;
+      path.push(stateLabel(currentKey));
+    }
+
+    const accepted=dfa.finalStates.some(s=>stateKey(s)===currentKey);
+    return {accepted,path};
+  }
+
+  function testString() {
+    if(!conversion){
+      $("testResult").innerHTML='<div class="result invalid">⚠ Convert an NFA first.</div>';
+      return;
+    }
+
+    const tokens=tokenizeInput($("testString").value,conversion.nfa.alphabet);
+    const invalid=tokens.find(t=>!conversion.nfa.alphabet.includes(t));
+
+    if(invalid !== undefined){
+      $("testResult").innerHTML=`
+        <div class="result invalid">
+          ⚠ Invalid input symbol: <b>${escapeHTML(invalid)}</b>
+        </div>`;
+      return;
+    }
+
+    const nfaResult=simulateNFA(tokens);
+    const dfaResult=simulateDFA(tokens);
+
+    const same=nfaResult.accepted===dfaResult.accepted;
+
+    $("testResult").innerHTML=`
+      <div class="result ${same ? "accept" : "invalid"}">
+        NFA Result: <b>${nfaResult.accepted ? "ACCEPTED ✓" : "REJECTED ✗"}</b><br>
+        DFA Result: <b>${dfaResult.accepted ? "ACCEPTED ✓" : "REJECTED ✗"}</b><br>
+        Equivalence Check: <b>${same ? "PASS ✓" : "FAIL ✗"}</b>
+      </div>
+
+      <div class="grid grid-2" style="margin-top:14px">
+        <div>
+          <b style="color:var(--accent2)">NFA State Set Path</b>
+          <div class="path">${nfaResult.path.map(escapeHTML).join(" → ")}</div>
+        </div>
+        <div>
+          <b style="color:var(--accent2)">DFA State Path</b>
+          <div class="path">${dfaResult.path.map(escapeHTML).join(" → ")}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function runBuiltInTests() {
+    if(!conversion){
+      $("testCases").innerHTML='<div class="result invalid">⚠ Convert an NFA first.</div>';
+      return;
+    }
+
+    const alphabet=conversion.nfa.alphabet;
+    let candidates=[];
+
+    if(alphabet.every(s => [...s].length===1) && alphabet.length >= 1){
+      const symbols=alphabet.slice(0,2);
+      candidates=["",symbols[0],symbols.join(""),symbols[0]+symbols[0],symbols.join("")+symbols[0]];
+    }else{
+      candidates=["",alphabet[0],alphabet.join(" "),alphabet[0]+" "+alphabet[0]];
+    }
+
+    candidates=unique(candidates);
+
+    let html=`
+      <div style="overflow:auto">
+      <table>
+        <thead><tr><th>#</th><th>Input</th><th>NFA</th><th>DFA</th><th>Equivalence</th></tr></thead>
+        <tbody>
+    `;
+
+    candidates.forEach((input,i)=>{
+      const tokens=tokenizeInput(input,alphabet);
+      const n=simulateNFA(tokens);
+      const d=simulateDFA(tokens);
+      const same=n.accepted===d.accepted;
+      html+=`
+        <tr>
+          <td>${i+1}</td>
+          <td style="font-family:'JetBrains Mono',monospace">${escapeHTML(input || "ε")}</td>
+          <td style="color:${n.accepted ? 'var(--green)' : 'var(--red)'};font-weight:700">${n.accepted ? "ACCEPTED" : "REJECTED"}</td>
+          <td style="color:${d.accepted ? 'var(--green)' : 'var(--red)'};font-weight:700">${d.accepted ? "ACCEPTED" : "REJECTED"}</td>
+          <td style="color:${same ? 'var(--green)' : 'var(--red)'};font-weight:700">${same ? "PASS ✓" : "FAIL ✗"}</td>
+        </tr>
+      `;
+    });
+
+    html+="</tbody></table></div>";
+    $("testCases").innerHTML=html;
+  }
+
+  /* ========== Event Listeners ========== */
+
+  $("addTransition").addEventListener("click",()=>addTransitionRow());
+  $("exampleBtn").addEventListener("click",loadExample);
+  $("clearBtn").addEventListener("click",clearAll);
+  $("convertBtn").addEventListener("click",convert);
+  $("testBtn").addEventListener("click",testString);
+  $("runTestsBtn").addEventListener("click",runBuiltInTests);
+
+  $("prevStep").addEventListener("click",()=>{
+    if(!conversion) return;
+    currentStep=Math.max(0,currentStep-1);
+    renderStep();
+    updateStepControls();
+  });
+
+  $("nextStep").addEventListener("click",()=>{
+    if(!conversion) return;
+    currentStep=Math.min(conversion.steps.length-1,currentStep+1);
+    renderStep();
+    updateStepControls();
+  });
+
+  $("testString").addEventListener("keydown",e=>{
+    if(e.key==="Enter") testString();
+  });
+
+  loadExample();
+})();
+</script>
+</body>
+</html>
